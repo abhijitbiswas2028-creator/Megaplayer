@@ -170,7 +170,7 @@ export function invalidateStreamVideoCache(sourceId?: string) {
 }
 
 export async function streamVideo(id: string) {
-  const video = await collection('videos').findOne({ $or: [{ id }, { slug: id }] });
+  const video = await collection('videos').findOne({ $or: [{ id }, { slug: id }, { legacy_ids: id }] });
   if (!video) return null;
   let source = null;
   if (video.mega_source_id) {

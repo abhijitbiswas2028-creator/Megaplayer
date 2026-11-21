@@ -65,7 +65,7 @@ async function main() {
     let probed = false;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const realDuration = await probeVideoDuration(resolveSourceRef(s), s.file_size);
+        const realDuration = await probeVideoDuration(resolveSourceRef(s as any), s.file_size);
         const now = new Date().toISOString();
 
         await collection('videos').updateOne(

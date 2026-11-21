@@ -149,7 +149,7 @@ export async function repairLibraryDurations() {
       continue;
     }
     try {
-      const realDuration = await probeVideoDuration(resolveSourceRef(s), s.file_size);
+      const realDuration = await probeVideoDuration(resolveSourceRef(s as any), s.file_size);
       await collection('videos').updateOne(
         { id: v.id },
         { $set: { duration_seconds: realDuration, duration_verified: true, updated_at: new Date().toISOString() } }

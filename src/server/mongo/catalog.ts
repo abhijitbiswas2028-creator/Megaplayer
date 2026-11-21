@@ -55,7 +55,7 @@ export async function enrich(videos: Document[], userId: string) {
   }));
 }
 export const visible = (req: Request): Document => req.user?.role==='OWNER'?{}:{status:'PUBLISHED'};
-export async function findVideo(req: Request, id: string) { return collection('videos').findOne({...visible(req),$or:[{id},{slug:id}]}); }
+export async function findVideo(req: Request, id: string) { return collection('videos').findOne({...visible(req),$or:[{id},{slug:id},{legacy_ids:id}]}); }
 export function escapeRegex(s: string){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 export async function categoryIds(input: unknown) {
   if(!Array.isArray(input)||input.some(v=>typeof v!=='string'))throw Object.assign(new Error('Invalid categories'),{status:400});

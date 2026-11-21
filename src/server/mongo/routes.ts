@@ -39,7 +39,7 @@ mongoRouter.get('/videos',wrap(async(req,res)=>{
   res.json({videos:await enrich(videos,req.user!.id)});
 }));
 mongoRouter.get('/videos/:id/resolutions',wrap(async(req,res)=>{
-  const v=await collection('videos').findOne({$or:[{id:req.params.id},{slug:req.params.id}]});
+  const v=await collection('videos').findOne({$or:[{id:req.params.id},{slug:req.params.id},{legacy_ids:req.params.id}]});
   if(!v){res.status(404).json({error:'Video not found'});return;}
   if(v.status!=='PUBLISHED'&&req.user?.role!=='OWNER'){res.status(403).json({error:'This video is currently unpublished.'});return;}
   res.json({videoId:v.id,quality:'original',resolutions:[]});
