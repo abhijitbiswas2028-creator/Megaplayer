@@ -1,5 +1,28 @@
 # Production Deployment Guide — MEGA STREAM X
 
+## Vercel and Railway
+
+Vercel serves the frontend at `https://megaplayer-flax.vercel.app`. The browser calls the Railway API directly. Set these production variables on their respective services.
+
+| Service | Variable | Production value |
+| --- | --- | --- |
+| Vercel frontend | `VITE_API_URL` | `https://megaplayer-production.up.railway.app` |
+| Railway backend | `CORS_ORIGINS` | `https://megaplayer-flax.vercel.app` |
+
+Vite embeds the API origin at build time, so rebuild the frontend after changing `VITE_API_URL`. Redeploy the Railway service after changing its allowed origins. Keep `MONGODB_URI`, `MONGODB_DATABASE`, and `MEGA_ENCRYPTION_KEY` in the backend environment. [MongoDB setup](MONGODB.md)
+
+To check the connection from the production frontend origin, run the browser's preflight request:
+
+```sh
+curl -i -X OPTIONS \
+  -H 'Origin: https://megaplayer-flax.vercel.app' \
+  -H 'Access-Control-Request-Method: GET' \
+  -H 'Access-Control-Request-Headers: content-type' \
+  https://megaplayer-production.up.railway.app/api/v1/auth/me
+```
+
+Expect HTTP 204 with `Access-Control-Allow-Origin: https://megaplayer-flax.vercel.app` and `Access-Control-Allow-Credentials: true`. A 403 with `Origin not allowed` means the Railway allowlist needs the exact frontend origin. The [backend health endpoint](https://megaplayer-production.up.railway.app/api/health) checks MongoDB connectivity.
+
 ## 1. Prerequisites
 
 - A Linux VPS (Ubuntu 22.04 LTS or Debian 12 recommended) with at least 1GB RAM.

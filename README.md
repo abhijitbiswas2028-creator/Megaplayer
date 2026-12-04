@@ -2,6 +2,8 @@
 
 **MEGA STREAM X** is a private, invitation-only personal video streaming platform. It connects with MEGA cloud storage to retrieve, decrypt, and progressively stream videos via authenticated HTTP byte-range (RFC 7233) requests directly to authorized viewers with zero exposure of raw cloud links or keys.
 
+[Open Megaplayer](https://megaplayer-flax.vercel.app/) · [Vercel and Railway deployment guide](docs/DEPLOYMENT.md#vercel-and-railway)
+
 ---
 
 ## 🌟 Key Features
