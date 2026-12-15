@@ -2,7 +2,7 @@
 
 **MEGA STREAM X** is a private, invitation-only personal video streaming platform. It connects with MEGA cloud storage to retrieve, decrypt, and progressively stream videos via authenticated HTTP byte-range (RFC 7233) requests directly to authorized viewers with zero exposure of raw cloud links or keys.
 
-[Open Megaplayer](https://megaplayer-flax.vercel.app/) · [Vercel and Railway deployment guide](docs/DEPLOYMENT.md#vercel-and-railway)
+[Open Megaplayer](https://megaplayer-flax.vercel.app/) · [Vercel and Render deployment guide](docs/DEPLOYMENT.md#vercel-and-render)
 
 ---
 
@@ -81,6 +81,16 @@ Detailed security specifications can be found in [`docs/SECURITY.md`](docs/SECUR
 - **Password security**: Scrypt with per-user cryptographic salts and constant-time equality checks.
 - **Session management**: Secure `HttpOnly`, `SameSite=Lax` cookies.
 - **Audit logs**: Chronological tracking of logins, video additions, status updates, and invitations.
+
+## 🌐 Current Hosted Deployment
+
+- **Frontend:** [Vercel](https://megaplayer-flax.vercel.app/)
+- **Backend API:** [Render](https://megaplayer-test.onrender.com)
+- **Health check:** [`/api/health`](https://megaplayer-test.onrender.com/api/health)
+
+Vercel Production and Preview builds use the Render API through `VITE_API_URL`. The Render backend uses MongoDB and requires `MONGODB_URI`, `MONGODB_DATABASE`, and `MEGA_ENCRYPTION_KEY`. Set `CORS_ORIGINS` on Render to the Vercel production origin and any preview origins that need API access.
+
+The backend currently runs on Render's Free plan. Free web services sleep after 15 minutes without traffic, so the first request after inactivity may take about a minute to wake the service. See [Render's Free plan limits](https://render.com/docs/free).
 
 ---
 

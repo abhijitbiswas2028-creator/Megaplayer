@@ -1,27 +1,32 @@
 # Production Deployment Guide — MEGA STREAM X
 
-## Vercel and Railway
+## Vercel and Render
 
-Vercel serves the frontend at `https://megaplayer-flax.vercel.app`. The browser calls the Railway API directly. Set these production variables on their respective services.
+Vercel serves the frontend at `https://megaplayer-flax.vercel.app`. The browser calls the Express API at `https://megaplayer-test.onrender.com`.
 
-| Service | Variable | Production value |
+| Service | Variable | Value |
 | --- | --- | --- |
-| Vercel frontend | `VITE_API_URL` | `https://megaplayer-production.up.railway.app` |
-| Railway backend | `CORS_ORIGINS` | `https://megaplayer-flax.vercel.app` |
+| Vercel frontend (Production and Preview) | `VITE_API_URL` | `https://megaplayer-test.onrender.com` |
+| Render backend | `CORS_ORIGINS` | The production Vercel origin and any Vercel Preview origins that need API access, comma-separated |
+| Render backend | `MONGODB_URI` | MongoDB connection string |
+| Render backend | `MONGODB_DATABASE` | MongoDB database name |
+| Render backend | `MEGA_ENCRYPTION_KEY` | Persistent key used to encrypt stored MEGA credentials |
 
-Vite embeds the API origin at build time, so rebuild the frontend after changing `VITE_API_URL`. Redeploy the Railway service after changing its allowed origins. Keep `MONGODB_URI`, `MONGODB_DATABASE`, and `MEGA_ENCRYPTION_KEY` in the backend environment. [MongoDB setup](MONGODB.md)
+Vite embeds the API origin at build time, so redeploy Vercel after changing `VITE_API_URL`. Redeploy Render after changing its environment variables. Keep backend secrets in Render's Environment settings. See [MongoDB setup](MONGODB.md).
 
-To check the connection from the production frontend origin, run the browser's preflight request:
+The current backend uses Render's Free plan. Free web services sleep after 15 minutes without traffic and may take about a minute to wake. See [Render's Free plan limits](https://render.com/docs/free).
+
+To check the connection from the production frontend origin, run the CORS preflight request:
 
 ```sh
 curl -i -X OPTIONS \
   -H 'Origin: https://megaplayer-flax.vercel.app' \
   -H 'Access-Control-Request-Method: GET' \
   -H 'Access-Control-Request-Headers: content-type' \
-  https://megaplayer-production.up.railway.app/api/v1/auth/me
+  https://megaplayer-test.onrender.com/api/v1/auth/me
 ```
 
-Expect HTTP 204 with `Access-Control-Allow-Origin: https://megaplayer-flax.vercel.app` and `Access-Control-Allow-Credentials: true`. A 403 with `Origin not allowed` means the Railway allowlist needs the exact frontend origin. The [backend health endpoint](https://megaplayer-production.up.railway.app/api/health) checks MongoDB connectivity.
+Expect HTTP 204 with `Access-Control-Allow-Origin: https://megaplayer-flax.vercel.app` and `Access-Control-Allow-Credentials: true`. A 403 with `Origin not allowed` means the Render `CORS_ORIGINS` value needs the exact frontend origin. The [backend health endpoint](https://megaplayer-test.onrender.com/api/health) checks MongoDB connectivity.
 
 ## 1. Prerequisites
 
