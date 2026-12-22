@@ -72,22 +72,32 @@ export async function getMegaStorageInfo(validUrl: string): Promise<StorageNodeI
   const promise = (async () => {
     try {
       const file = MegaFile.fromURL(validUrl, { api: sharedMegaApi });
-      return await new Promise<StorageNodeInfo>((resolve, reject) => {
-        sharedMegaApi.request({ a: 'g', g: 1, ssl: 2, p: file.downloadId } as any, (err: any, response: any) => {
-          if (err) return reject(err);
-          if (typeof response?.g !== 'string' || !response.g.startsWith('http')) {
-            return reject(new Error('MEGA servers returned invalid storage node response'));
-          }
-          const info: StorageNodeInfo = {
-            storageUrl: response.g,
-            key: file.key,
-            size: typeof response.s === 'number' ? response.s : 0,
-            expires: Date.now() + 30 * 60 * 1000, // 30 minutes
-          };
-          storageUrlCache.set(validUrl, info);
-          resolve(info);
-        });
-      });
+      let requestTimeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          new Promise<StorageNodeInfo>((resolve, reject) => {
+            sharedMegaApi.request({ a: 'g', g: 1, ssl: 2, p: file.downloadId } as any, (err: any, response: any) => {
+              if (err) return reject(err);
+              if (typeof response?.g !== 'string' || !response.g.startsWith('http')) {
+                return reject(new Error('MEGA servers returned invalid storage node response'));
+              }
+              const info: StorageNodeInfo = {
+                storageUrl: response.g,
+                key: file.key,
+                size: typeof response.s === 'number' ? response.s : 0,
+                expires: Date.now() + 30 * 60 * 1000,
+              };
+              storageUrlCache.set(validUrl, info);
+              resolve(info);
+            });
+          }),
+          new Promise<never>((_, reject) => {
+            requestTimeout = setTimeout(() => reject(new Error('MEGA storage-node lookup timed out')), 15_000);
+          }),
+        ]);
+      } finally {
+        if (requestTimeout) clearTimeout(requestTimeout);
+      }
     } finally {
       inFlightStorageRequests.delete(validUrl);
     }
