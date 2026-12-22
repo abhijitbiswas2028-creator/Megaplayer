@@ -223,24 +223,35 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setShowSpeedMenu(false);
   };
 
-  // Auto-play on mount and handle resume position
+  // Load direct playback when the video element exists. This also runs when the user
+  // switches back from the MEGA iframe fallback (the previous implementation called
+  // retryPlayback before React had remounted the <video>, so the retry was a no-op).
   useEffect(() => {
     const el = videoRef.current;
-    if (!el) return;
+    if (playerMode !== 'direct' || !el) return;
 
-    if (video.watch_position && video.watch_position > 5 && !video.is_completed) {
+    if (targetSeekTimeRef.current === null && video.watch_position && video.watch_position > 5 && !video.is_completed) {
       targetSeekTimeRef.current = video.watch_position;
       wasPlayingRef.current = true;
       setCurrentTime(video.watch_position);
       setResumeNotification(`Resumed playback at ${formatDuration(video.watch_position)}`);
-      setTimeout(() => setResumeNotification(null), 4000);
     }
 
-    // Since opening the player was triggered by a user click, auto-play immediately
-    if (streamUrl) el.play().catch((err) => {
-      console.warn('Autoplay waiting for user gesture:', err);
-    });
-  }, [video.id]);
+    el.load();
+    if (wantsPlaybackRef.current && streamUrl) {
+      el.play().catch(() => {
+        // Autoplay restrictions are normal. The visible play control remains available.
+        setIsPlaying(false);
+      });
+    }
+
+    return () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+      if (stallTimerRef.current) clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    };
+  }, [video.id, playerMode, streamUrl]);
 
   // Prefetch next video stream in background to guarantee instant transition
   useEffect(() => {
@@ -392,10 +403,16 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
-                  setPlayerMode('direct');
-                  retryCountRef.current = 0;
+                  // Preserve the last known playhead; the direct <video> is mounted by
+                  // the state transition, then the effect above reloads and resumes it.
+                  targetSeekTimeRef.current = videoRef.current?.currentTime || lastPlaybackTimeRef.current || video.watch_position || 0;
+                  wasPlayingRef.current = true;
                   wantsPlaybackRef.current = true;
-                  retryPlayback();
+                  retryCountRef.current = 0;
+                  stablePlaybackRef.current = 0;
+                  setErrorMessage(null);
+                  setIsBuffering(true);
+                  setPlayerMode('direct');
                 }}
                 className="px-3 py-1.5 rounded-xl bg-violet-600/80 hover:bg-violet-600 text-white font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer border border-violet-400/30 backdrop-blur-md shadow-lg"
               >
@@ -506,19 +523,30 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         }}
         onError={(_e) => {
           const code = videoRef.current?.error?.code;
-          if (code === 2 || (code === 4 && retryCountRef.current < 2)) {
+          // MEDIA_ERR_ABORTED can occur while switching modes or seeking; it is not a
+          // source failure and should not start another retry loop.
+          if (code === 1) {
+            setIsBuffering(false);
+            return;
+          }
+          if (code === 2 && retryCountRef.current < 3) {
             scheduleRecovery();
             return;
           }
-          if (embedUrl) {
+          // The official MEGA iframe can play formats that a browser's native decoder
+          // cannot. Use it as the recovery path after native network/decode/source failures.
+          if (embedUrl && playerMode === 'direct') {
+            targetSeekTimeRef.current = videoRef.current?.currentTime || lastPlaybackTimeRef.current || video.watch_position || 0;
+            wasPlayingRef.current = wantsPlaybackRef.current;
+            setIsBuffering(false);
             setPlayerMode('embed');
-            setResumeNotification('Switched to MEGA Cloud Player for uninterrupted playback');
+            setResumeNotification('Native playback could not load this source. Switched to the MEGA Cloud Player.');
             return;
           }
           setIsBuffering(false);
           setErrorMessage(
-            code === 3 ? 'The browser could not decode this video format.' :
-              'This video source is unavailable or could not be loaded from MEGA. Retry the connection or choose another video.'
+            code === 3 ? 'Your browser cannot decode this video format. Try another browser or the original MEGA player.' :
+              'The video stream could not be loaded. Check the MEGA share link, file access, and available bandwidth, then retry.'
           );
         }}
       />
