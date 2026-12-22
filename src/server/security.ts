@@ -42,6 +42,8 @@ export function corsMiddleware(req: Request, res: Response, next: NextFunction) 
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Range, X-Requested-With');
+      // Cache successful browser preflights to avoid an OPTIONS round trip on each API call.
+      res.setHeader('Access-Control-Max-Age', '86400');
       res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Type');
     } else {
       if (!warnedOrigins.has(origin) && warnedOrigins.size < 100) {
