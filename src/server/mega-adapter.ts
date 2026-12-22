@@ -53,6 +53,11 @@ const sharedMegaApi = new API(true);
 const storageUrlCache = new Map<string, StorageNodeInfo>();
 const inFlightStorageRequests = new Map<string, Promise<StorageNodeInfo>>();
 
+/** Drop a possibly expired or unreachable MEGA storage node so the next retry resolves a fresh one. */
+export function invalidateMegaStorageInfo(validUrl: string) {
+  storageUrlCache.delete(validUrl);
+}
+
 export async function getMegaStorageInfo(validUrl: string): Promise<StorageNodeInfo> {
   const cached = storageUrlCache.get(validUrl);
   if (cached && Date.now() < cached.expires) {
@@ -173,11 +178,15 @@ export class MegaAdapter {
       let activeBody: Readable | undefined;
       let decStream: any;
       let skipStream: Transform | undefined;
+      let fetchController: AbortController | undefined;
 
       const cleanup = () => {
         if (!controller.signal.aborted) {
           controller.abort();
         }
+        // Also abort a fetch that is still waiting for response headers.
+        fetchController?.abort();
+        fetchController = undefined;
         if (activeBody) {
           activeBody.destroy();
           activeBody = undefined;
@@ -207,11 +216,30 @@ export class MegaAdapter {
             ? `${storageUrl}/${apiStart}-${rangeEnd}`
             : `${storageUrl}/${apiStart}`;
 
-          const res = await fetch(fetchUrl, { signal: controller.signal });
-          if (!res.ok) {
-            if (res.status === 401 || res.status === 403 || res.status === 404) {
-              storageUrlCache.delete(validUrl);
+          // MEGA storage URLs can expire or become unreachable before their cache TTL. Bound
+          // connection setup, and evict the node on any transport/HTTP failure so the resilient
+          // stream retries against a freshly resolved node rather than the same stale URL.
+          fetchController = new AbortController();
+          const abortFetchOnCleanup = () => fetchController?.abort();
+          controller.signal.addEventListener('abort', abortFetchOnCleanup, { once: true });
+          const fetchTimer = setTimeout(() => fetchController?.abort(new Error('MEGA storage connection timed out')), 20_000);
+          let res: Response;
+          try {
+            res = await fetch(fetchUrl, { signal: fetchController.signal });
+          } catch (err: any) {
+            invalidateMegaStorageInfo(validUrl);
+            const causeCode = err?.cause?.code ? ` (${err.cause.code})` : '';
+            if (!controller.signal.aborted) {
+              console.warn(`[mega] Storage-node request failed${causeCode}; refreshing node before retry`);
             }
+            throw err;
+          } finally {
+            clearTimeout(fetchTimer);
+            controller.signal.removeEventListener('abort', abortFetchOnCleanup);
+          }
+          if (!res.ok) {
+            invalidateMegaStorageInfo(validUrl);
+            if (res.status === 509) throw new Error('MEGA bandwidth quota exceeded (HTTP 509)');
             throw new Error(`MEGA storage node returned HTTP ${res.status}`);
           }
           if (!res.body) {
