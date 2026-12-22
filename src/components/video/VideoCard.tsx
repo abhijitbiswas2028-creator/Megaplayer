@@ -2,7 +2,6 @@ import React from 'react';
 import { Video } from '../../types/index.ts';
 import { Play, Info, Heart } from 'lucide-react';
 import { VideoThumbnail } from './VideoThumbnail.tsx';
-import { api } from '../../lib/api.ts';
 
 interface VideoCardProps {
   video: Video;
@@ -24,11 +23,7 @@ function VideoCardComponent({ video, onPlay, onViewDetails, onToggleFavorite, ea
   const duration = video.duration_seconds || video.watch_duration || 0;
   const percent = duration > 0 ? Math.min(100, Math.max(0, (video.watch_position || 0) / duration * 100)) : 0;
 
-  const handleWarmStream = () => {
-    void api.prefetchVideoStream(video.id);
-  };
-
-  return <article className="group min-w-0" onMouseEnter={handleWarmStream} onFocus={handleWarmStream}>
+  return <article className="group min-w-0">
     <div className="relative aspect-video overflow-hidden rounded-xl bg-[#171a22] ring-1 ring-white/5">
       <button onClick={() => onPlay(video)} className="absolute inset-0 w-full h-full cursor-pointer" aria-label={`Play ${video.title}`}>
         <VideoThumbnail src={video.thumbnail_url} title={video.title} eager={eager} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
