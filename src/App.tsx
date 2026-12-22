@@ -5,7 +5,7 @@ import { Navbar } from './components/layout/Navbar.tsx';
 import { Sidebar } from './components/layout/Sidebar.tsx';
 import { VideoThumbnail } from './components/video/VideoThumbnail.tsx';
 import { VideoCard, formatDuration } from './components/video/VideoCard.tsx';
-import { VideoPlayer } from './components/player/VideoPlayer.tsx';
+const VideoPlayer = lazy(() => import('./components/player/VideoPlayer.tsx').then(module => ({ default: module.VideoPlayer })));
 import { VideoDetailModal } from './components/video/VideoDetailModal.tsx';
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard.tsx').then(module => ({ default: module.AdminDashboard })));
 import { AuthModal } from './components/auth/AuthModal.tsx';
@@ -358,7 +358,7 @@ export default function App() {
                         <VideoCard
                           key={video.id}
                           video={video}
-                          eager={idx < 12}
+                          eager={idx < 4}
                           onPlay={(v) => handleStartPlayback(v)}
                           onViewDetails={(v) => setSelectedDetailVideo(v)}
                           onToggleFavorite={handleToggleFavorite}
@@ -557,8 +557,9 @@ export default function App() {
         const activeIndex = videos.findIndex(v => v.id === activePlaybackVideo.id);
         const nextVideo = activeIndex >= 0 && activeIndex < videos.length - 1 ? videos[activeIndex + 1] : undefined;
         return (
-          <VideoPlayer
-            key={activePlaybackVideo.id}
+          <Suspense fallback={<div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-black text-sm text-slate-300">Loading player…</div>}>
+            <VideoPlayer
+              key={activePlaybackVideo.id}
             video={activePlaybackVideo}
             nextVideo={nextVideo}
             onPlayNext={(next) => handleStartPlayback(next)}
@@ -571,7 +572,8 @@ export default function App() {
             onVideoEnded={() => {
               refreshLibraryData(true);
             }}
-          />
+            />
+          </Suspense>
         );
       })()}
 
