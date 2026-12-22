@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { collection, streamVideo, incrementViews } from '../mongo/store.ts';
-import { megaAdapter } from '../mega-adapter.ts';
+import { megaAdapter, getMegaStorageInfo } from '../mega-adapter.ts';
 import { parseByteRange } from '../utils/range.ts';
 import { decryptSensitiveRef } from '../utils/crypto.ts';
 import https from 'node:https';
@@ -102,6 +102,24 @@ export async function handleVideoStream(req: Request, res: Response, isHead: boo
     streamUrl.includes('mega.nz/') ||
     streamUrl.includes('mega.io/') ||
     streamUrl.includes('mega.co.nz/');
+
+  // Legacy MEGA entries may not have file_size metadata. Native browser players need an
+  // accurate total length to answer byte-range requests with 206; otherwise seeking breaks.
+  if (isMegaLink && !(totalSize > 0)) {
+    try {
+      const metadata = await getMegaStorageInfo(streamUrl);
+      totalSize = metadata.size;
+    } catch (err: any) {
+      const causeCode = err?.cause?.code ? ` (${err.cause.code})` : '';
+      console.error(`[stream] Could not resolve MEGA file size${causeCode}`);
+      res.status(502).send('Could not resolve video metadata from MEGA. Please retry.');
+      return;
+    }
+    if (!(totalSize > 0)) {
+      res.status(502).send('MEGA did not provide a video file size; byte-range playback is unavailable.');
+      return;
+    }
+  }
 
   // If streaming from a remote non-MEGA HTTP sample URL, proxy range
   if (!isLocalFile && !isMegaLink && (streamUrl.startsWith('http://') || streamUrl.startsWith('https://'))) {
